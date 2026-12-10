@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Calculateur d'empreinte carbone</title>
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='style.css') }}">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+
+</head>
+
+<body>
+
+    <header>
+        <h1>Calculateur d'empreinte carbone</h1>
+        <p>Production d'électricité et émissions de CO₂</p>
+    </header>
+
+    <main>
+
+        <!-- Présentation du projet -->
+        <section>
+            <h2>Contexte du projet</h2>
+
+            <p>
+                La production d'électricité représente une source importante
+                d'émissions de gaz à effet de serre. Cependant, son impact
+                environnemental varie selon les sources d'énergie utilisées.
+            </p>
+
+            <p>
+                Ce projet vise à analyser le mix électrique des différents
+                pays et régions du monde en 2015 et à estimer leur intensité
+                carbone à partir des facteurs d'émission médians du GIEC.
+            </p>
+        </section>
+
+        <!-- Observations issues des analyses SQL -->
+        <section>
+            <h2>Analyse des données</h2>
+
+            <p>
+                Les énergies fossiles occupent une place importante dans
+                la production mondiale d'électricité, notamment le charbon.
+            </p>
+
+            <p>
+                On observe également des disparités importantes entre
+                les différentes régions du monde.
+            </p>
+
+            <p>
+                Une même dépendance aux énergies fossiles n'implique pas
+                nécessairement la même intensité carbone, car chaque
+                source d'énergie possède un facteur d'émission différent.
+            </p>
+        </section>
+
+        <!-- Aperçu du dataset -->
+        <section>
+            <h2>Aperçu du jeu de données</h2>
+
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Pays</th>
+                            <th>Charbon (%)</th>
+                            <th>Gaz (%)</th>
+                            <th>Pétrole (%)</th>
+                            <th>Hydro (%)</th>
+                            <th>Renouvelables (%)</th>
+                            <th>Nucléaire (%)</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        {% for row in preview %}
+                        <tr>
+                            <td>{{ row.Country }}</td>
+                            <td>{{ row.Coal }}</td>
+                            <td>{{ row.Gas }}</td>
+                            <td>{{ row.Oil }}</td>
+                            <td>{{ row.Hydro }}</td>
+                            <td>{{ row.Renewable }}</td>
+                            <td>{{ row.Nuclear }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- Formulaire de sélection -->
+        <section>
+            <h2>Calculateur</h2>
+
+            <form method="POST">
+
+                <label for="selection_type">Type de territoire</label>
+
+                <select id="selection_type" name="selection_type"
+                        onchange="updateSelection()">
+
+                    <option value="country"
+                        {% if selection_type == 'country' %}selected{% endif %}>
+                        Pays
+                    </option>
+
+                    <option value="region"
+                        {% if selection_type == 'region' %}selected{% endif %}>
+                        Région du monde
+                    </option>
+
+                </select>
+
+                <label for="selection">Territoire</label>
+
+                <select id="selection" name="selection">
+                </select>
+
+                <label for="power">Puissance électrique (kW)</label>
+
+                <input type="number"
+                       id="power"
+                       name="power"
+                       min="0"
+                       step="any"
+                       value="{{ power }}"
+                       required>
+
+                <button type="submit">Calculer</button>
+
+            </form>
+        </section>
+
+        <!-- Visualisation du mix électrique et des émissions -->
+        <section>
+            <h2>Analyse énergétique : {{ selection }}</h2>
+
+            <div class="charts-grid">
+
+                <div class="chart-card">
+                    <h3>Répartition du mix électrique</h3>
+
+                    <div class="chart-container">
+                        <canvas id="energyChart"></canvas>
+                    </div>
+                </div>
+
+                <div class="chart-card">
+                    <h3>Contribution aux émissions de CO₂</h3>
+
+                    <div class="chart-container">
+                        <canvas id="emissionsChart"></canvas>
+                    </div>
+                </div>
+
+            </div>
+        </section>
+
+
+        <!-- Résultats par source d'énergie -->
+        <section>
+            <h2>Mix électrique : {{ selection }}</h2>
+
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Source d'énergie</th>
+                            <th>Utilisation (%)</th>
+                            <th>Facteur médian (gCO₂/kWh)</th>
+                            <th>Contribution (gCO₂/kWh)</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        {% for row in results %}
+                        <tr>
+                            <td>{{ row.source }}</td>
+                            <td>{{ row.percentage }}</td>
+                            <td>{{ row.factor }}</td>
+                            <td>{{ row.contribution }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- Indicateurs principaux -->
+        <section>
+            <h2>Résultats de l'estimation</h2>
+
+            <div class="results">
+
+                <div class="result-card">
+                    <h3>Intensité carbone</h3>
+                    <strong>{{ total_emissions }}</strong>
+                    <p>gCO₂/kWh</p>
+                </div>
+
+                <div class="result-card">
+                    <h3>Émissions annuelles</h3>
+                    <strong>{{ annual_emissions }}</strong>
+                    <p>kgCO₂/an</p>
+                </div>
+
+                <div class="result-card">
+                    <h3>Arbres nécessaires</h3>
+                    <strong>{{ trees }}</strong>
+                    <p>arbres</p>
+                </div>
+
+            </div>
+
+            <p class="note">
+                Les émissions annuelles sont estimées pour une puissance
+                électrique constante pendant 8 760 heures.
+                L'absorption annuelle d'un arbre est estimée à 25 kg de CO₂.
+                Le facteur d'émission du solaire est utilisé pour
+                l'ensemble des énergies renouvelables.
+            </p>
+
+        </section>
+
+    </main>
+
+    <footer>
+        <p>CarbonFootprint — Données de 2015 | Facteurs du GIEC, 2014</p>
+    </footer>
+
+    <!-- Gestion dynamique du sélecteur de territoire -->
+    <script>
+
+        const countries = {{ countries | tojson }};
+        const regions = {{ regions | tojson }};
+        const selected = {{ selection | tojson }};
+
+        function updateSelection() {
+
+            const type = document.getElementById("selection_type").value;
+            const select = document.getElementById("selection");
+
+            select.innerHTML = "";
+
+            const data = type === "country" ? countries : regions;
+            const key = type === "country" ? "Country" : "Region";
+
+            data.forEach(item => {
+
+                const option = document.createElement("option");
+
+                option.value = item[key];
+                option.textContent = item[key];
+
+                if (item[key] === selected) {
+                    option.selected = true;
+                }
+
+                select.appendChild(option);
+
+            });
+        }
+
+        updateSelection();
+
+    </script>
+
+
+    <script>
+
+        // Récupération des résultats calculés par Flask
+        const energyData = {{ results | tojson }};
+
+        // Extraction des données
+        const labels = energyData.map(row => row.source);
+        const percentages = energyData.map(row => row.percentage);
+        const emissions = energyData.map(row => row.contribution);
+
+        // Couleurs des sources d'énergie
+        const colors = [
+            "#64748b",  // Charbon
+            "#f59e0b",  // Gaz naturel
+            "#c27456",  // Pétrole
+            "#38bdf8",  // Hydroélectricité
+            "#62e6ae",  // Renouvelables
+            "#a78bfa"   // Nucléaire
+        ];
+
+        // Configuration générale
+        Chart.defaults.color = "#b6c9bf";
+        Chart.defaults.font.family = "Segoe UI, sans-serif";
+
+        // Graphique en anneau
+        new Chart(document.getElementById("energyChart"), {
+            type: "doughnut",
+
+            data: {
+                labels: labels,
+                datasets: [{
+                    data: percentages,
+                    backgroundColor: colors,
+                    borderColor: "#111e19",
+                    borderWidth: 3,
+                    hoverOffset: 10
+                }]
+            },
+
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                cutout: "72%",
+
+                plugins: {
+                    legend: {
+                        position: "bottom",
+                        labels: {
+                            padding: 18,
+                            usePointStyle: true
+                        }
+                    },
+
+                    tooltip: {
+                        callbacks: {
+                            label: context =>
+                                context.label + " : " + context.raw + " %"
+                        }
+                    }
+                }
+            }
+        });
+
+        // Graphique en barres
+        new Chart(document.getElementById("emissionsChart"), {
+            type: "bar",
+
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: "Émissions (gCO₂/kWh)",
+                    data: emissions,
+                    backgroundColor: colors,
+                    borderRadius: 6,
+                    borderSkipped: false
+                }]
+            },
+
+            options: {
+                indexAxis: "y",
+                responsive: true,
+                maintainAspectRatio: false,
+
+                plugins: {
+                    legend: {
+                        display: false
+                    }
+                },
+
+                scales: {
+                    x: {
+                        beginAtZero: true,
+
+                        title: {
+                            display: true,
+                            text: "gCO₂/kWh"
+                        },
+
+                        grid: {
+                            color: "#294537"
+                        }
+                    },
+
+                    y: {
+                        grid: {
+                            display: false
+                        }
+                    }
+                }
+            }
+        });
+
+    </script>
+
+
+
+</body>
+</html>

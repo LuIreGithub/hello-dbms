@@ -1,0 +1,15 @@
+# Variables d'environnement
+.env
+.env.*
+
+# Environnements virtuels
+venv/
+.venv/
+
+# Fichiers temporaires Python
+__pycache__/
+*.pyc
+
+# Bases de données locales DuckDB
+*.duckdb
+*.duckdb.wal
